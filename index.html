@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2027 新年倒计时</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; overflow:hidden; background:#050510; font-family:"Microsoft YaHei",sans-serif; color:#fff; }
+  #sky { position:fixed; inset:0; z-index:0; }
+  .wrap { position:relative; z-index:1; height:100%; display:flex; flex-direction:column; align-items:center; padding:4vh 16px 0; pointer-events:none; }
+  h1 { font-size:clamp(20px,4vw,34px); letter-spacing:.3em; color:#ffd76a; text-shadow:0 0 18px rgba(255,180,60,.6); }
+  #clock { display:flex; gap:clamp(8px,2vw,22px); margin-top:3vh; }
+  .unit { text-align:center; }
+  .num { font-size:clamp(38px,9vw,86px); font-weight:700; font-variant-numeric:tabular-nums;
+         background:rgba(255,255,255,.06); border:1px solid rgba(255,215,106,.35); border-radius:14px;
+         padding:.1em .25em; min-width:1.6em; text-shadow:0 0 22px rgba(255,215,106,.55); }
+  .lab { margin-top:8px; font-size:14px; color:#9aa0c0; letter-spacing:.2em; }
+  #happy { display:none; font-size:clamp(30px,7vw,64px); color:#ffd76a; margin-top:4vh;
+           text-shadow:0 0 30px rgba(255,150,50,.9); animation:pulse 1.6s infinite; }
+  @keyframes pulse { 50% { transform:scale(1.06); } }
+  .hint { margin-top:2vh; font-size:13px; color:#7d84a8; }
+  #board { pointer-events:auto; margin-top:auto; width:min(760px,94vw); max-height:34vh;
+           background:rgba(10,12,30,.72); border:1px solid rgba(255,255,255,.12); border-radius:16px;
+           backdrop-filter:blur(6px); padding:14px 16px; display:flex; flex-direction:column; margin-bottom:3vh; }
+  #board h2 { font-size:15px; color:#ffd76a; margin-bottom:10px; letter-spacing:.15em; }
+  #msgs { overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:8px; padding-right:4px; }
+  .msg { background:rgba(255,255,255,.07); border-radius:10px; padding:8px 12px; font-size:14px; line-height:1.5; }
+  .msg b { color:#8fd3ff; margin-right:8px; }
+  .msg time { float:right; color:#666e90; font-size:11px; }
+  #form { display:flex; gap:8px; margin-top:10px; }
+  #form input { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); border-radius:8px;
+                color:#fff; padding:9px 12px; font-size:14px; outline:none; }
+  #name { width:90px; } #text { flex:1; }
+  #form button { background:linear-gradient(135deg,#ff9a3d,#ff5e62); border:none; border-radius:8px;
+                 color:#fff; padding:9px 18px; font-size:14px; cursor:pointer; }
+  #form button:hover { filter:brightness(1.15); }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div class="wrap">
+  <h1>距离 2027 年</h1>
+  <div id="clock">
+    <div class="unit"><div class="num" id="d">00</div><div class="lab">天</div></div>
+    <div class="unit"><div class="num" id="h">00</div><div class="lab">时</div></div>
+    <div class="unit"><div class="num" id="m">00</div><div class="lab">分</div></div>
+    <div class="unit"><div class="num" id="s">00</div><div class="lab">秒</div></div>
+  </div>
+  <div id="happy">🎆 2027 新年快乐 🎆</div>
+  <div class="hint">点击夜空任意位置放烟花 ✦ 留言会保存在这台设备的浏览器里</div>
+  <div id="board">
+    <h2>✦ 新年留言墙</h2>
+    <div id="msgs"></div>
+    <div id="form">
+      <input id="name" maxlength="12" placeholder="昵称">
+      <input id="text" maxlength="120" placeholder="写下你想说的话…">
+      <button onclick="post()">挂上去</button>
+    </div>
+  </div>
+</div>
+<script>
+// ---------- 倒计时 ----------
+const target = new Date("2027-01-01T00:00:00+08:00").getTime();
+const pad = n => String(n).padStart(2,"0");
+let celebrated = false;
+function tick(){
+  let diff = target - Date.now();
+  if(diff <= 0){
+    document.getElementById("clock").style.display = "none";
+    document.getElementById("happy").style.display = "block";
+    document.querySelector("h1").textContent = "新年已到";
+    if(!celebrated){ celebrated = true; for(let i=0;i<10;i++) setTimeout(()=>burst(Math.random()*W, H*0.2+Math.random()*H*0.4), i*300); }
+    return;
+  }
+  const d = Math.floor(diff/864e5), h = Math.floor(diff/36e5)%24,
+        m = Math.floor(diff/6e4)%60, s = Math.floor(diff/1e3)%60;
+  document.getElementById("d").textContent = pad(d);
+  document.getElementById("h").textContent = pad(h);
+  document.getElementById("m").textContent = pad(m);
+  document.getElementById("s").textContent = pad(s);
+}
+setInterval(tick, 250); tick();
+
+// ---------- 烟花 ----------
+const cv = document.getElementById("sky"), ctx = cv.getContext("2d");
+let W, H;
+function resize(){ W = cv.width = innerWidth; H = cv.height = innerHeight; }
+addEventListener("resize", resize); resize();
+const rockets = [], sparks = [];
+const hues = [15, 40, 120, 190, 280, 330];
+function launch(x, y){
+  rockets.push({ x: x ?? W*(0.15+Math.random()*0.7), y: H,
+    ty: y ?? H*(0.15+Math.random()*0.35), vy: -(H*0.011+Math.random()*3),
+    hue: hues[Math.random()*hues.length|0], trail: [] });
+}
+function burst(x, y, hue){
+  hue = hue ?? hues[Math.random()*hues.length|0];
+  const n = 70 + Math.random()*50|0;
+  for(let i=0;i<n;i++){
+    const a = Math.random()*Math.PI*2, v = 1+Math.random()*5.5;
+    sparks.push({ x, y, vx:Math.cos(a)*v, vy:Math.sin(a)*v, life:1,
+      decay:0.008+Math.random()*0.012, hue: hue+Math.random()*30-15, r:1+Math.random()*1.8 });
+  }
+}
+cv.addEventListener("pointerdown", e => launch(e.clientX, e.clientY));
+setInterval(()=>{ if(Math.random()<0.75) launch(); }, 1400);
+function frame(){
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "rgba(5,5,16,0.22)"; ctx.fillRect(0,0,W,H);
+  ctx.globalCompositeOperation = "lighter";
+  for(let i=rockets.length-1;i>=0;i--){
+    const r = rockets[i];
+    r.trail.push([r.x,r.y]); if(r.trail.length>8) r.trail.shift();
+    r.y += r.vy; r.vy *= 0.985;
+    ctx.strokeStyle = `hsla(${r.hue},100%,70%,.8)`; ctx.lineWidth = 2;
+    ctx.beginPath();
+    r.trail.forEach(([tx,ty],j)=> j?ctx.lineTo(tx,ty):ctx.moveTo(tx,ty));
+    ctx.lineTo(r.x,r.y); ctx.stroke();
+    if(r.y <= r.ty || r.vy > -1.5){ burst(r.x, r.y, r.hue); rockets.splice(i,1); }
+  }
+  for(let i=sparks.length-1;i>=0;i--){
+    const p = sparks[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.045; p.vx *= 0.985; p.vy *= 0.985; p.life -= p.decay;
+    if(p.life <= 0){ sparks.splice(i,1); continue; }
+    ctx.fillStyle = `hsla(${p.hue},100%,${55+p.life*25}%,${p.life})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r*p.life+0.4, 0, 7); ctx.fill();
+  }
+  requestAnimationFrame(frame);
+}
+frame();
+
+// ---------- 留言墙 ----------
+const KEY = "ny2027_msgs";
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
+function render(){
+  const box = document.getElementById("msgs");
+  box.innerHTML = "";
+  const list = load();
+  if(!list.length){ box.innerHTML = '<div class="msg" style="color:#7d84a8">还没有留言，来写第一条吧。</div>'; return; }
+  list.slice().reverse().forEach(m => {
+    const div = document.createElement("div"); div.className = "msg";
+    const b = document.createElement("b"); b.textContent = m.name;
+    const t = document.createElement("time"); t.textContent = m.at;
+    div.append(b, t, document.createTextNode(m.text));
+    box.appendChild(div);
+  });
+}
+function post(){
+  const name = document.getElementById("name").value.trim() || "无名鲸鱼";
+  const text = document.getElementById("text").value.trim();
+  if(!text) return;
+  const list = load();
+  list.push({ name, text, at: new Date().toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}) });
+  localStorage.setItem(KEY, JSON.stringify(list.slice(-200)));
+  document.getElementById("text").value = "";
+  render();
+  burst(W/2, H*0.35); // 留言成功，放一朵庆祝
+}
+document.getElementById("text").addEventListener("keydown", e => { if(e.key==="Enter") post(); });
+render();
+</script>
+</body>
+</html>
